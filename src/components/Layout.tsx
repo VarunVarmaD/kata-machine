@@ -16,39 +16,39 @@ export const Layout: React.FC = () => {
   }, [fetchProgress, isInitialized, user]);
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <nav className="border-b border-slate-700 bg-slate-900/50 backdrop-blur sticky top-0 z-10">
-        <div className="container flex items-center justify-between py-4">
+    <div className="min-h-screen flex flex-col relative overflow-hidden">
+      <nav className="sticky top-0 z-10 w-full mb-8 pt-6 pb-2 layout-wrapper">
+        <div className="card px-8 py-4 flex flex-col md:flex-row items-center justify-between rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.4)] border-white/5 backdrop-blur-xl bg-slate-900/60 transition-all hover:border-white/10 hover:bg-slate-900/80 gap-4">
           <div className="flex items-center gap-3">
-            <LayoutDashboard className="text-accent" />
-            <span className="text-xl font-bold">Kata Machine</span>
+            <LayoutDashboard className="text-emerald-400" />
+            <span className="text-2xl font-bold brand-font tracking-tight text-white">Kata Machine</span>
           </div>
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-8">
             <NavLink 
               to="/" 
-              className={({ isActive }) => `flex items-center gap-2 font-semibold pb-1 border-b-2 transition-colors ${isActive ? 'text-accent border-accent' : 'text-secondary border-transparent hover:text-primary'}`}
+              className={({ isActive }) => `flex items-center gap-2 font-semibold transition-all hover-lift ${isActive ? 'text-emerald-400 text-shadow-glow' : 'text-slate-400 hover:text-white'}`}
               end
             >
-              <Calendar size={18} /> Today's Session
+              <Calendar size={18} /> Today
             </NavLink>
             <NavLink 
               to="/library" 
-              className={({ isActive }) => `flex items-center gap-2 font-semibold pb-1 border-b-2 transition-colors ${isActive ? 'text-accent border-accent' : 'text-secondary border-transparent hover:text-primary'}`}
+              className={({ isActive }) => `flex items-center gap-2 font-semibold transition-all hover-lift ${isActive ? 'text-emerald-400 text-shadow-glow' : 'text-slate-400 hover:text-white'}`}
             >
-              <BookOpen size={18} /> Problem Library
+              <BookOpen size={18} /> Library
             </NavLink>
 
             {user && (
-              <div className="flex items-center gap-4 ml-4 pl-4 border-l border-slate-700">
-                <span className="text-sm text-slate-400 truncate max-w-[150px]">
+              <div className="flex items-center gap-4 ml-2 pl-6 border-l border-white/10">
+                <span className="text-sm font-mono text-slate-500 truncate max-w-[150px]">
                   {user.email}
                 </span>
                 <button 
                   onClick={signOut}
-                  className="text-secondary hover:text-red-400 transition-colors"
+                  className="text-slate-500 hover:text-red-400 transition-colors hover-lift"
                   title="Sign Out"
                 >
-                  <LogOut size={18} />
+                  <LogOut size={20} />
                 </button>
               </div>
             )}
@@ -56,7 +56,7 @@ export const Layout: React.FC = () => {
         </div>
       </nav>
 
-      <main className="flex-1">
+      <main className="flex-1 relative z-10 w-full animate-fade-in layout-wrapper">
         <Outlet />
       </main>
     </div>

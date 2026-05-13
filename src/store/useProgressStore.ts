@@ -1,8 +1,10 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { addDays, isBefore, startOfDay } from 'date-fns';
+import { addDays, startOfDay, differenceInCalendarDays, isAfter, parseISO, isValid, isToday } from 'date-fns';
 import { supabase } from '../lib/supabase';
 import type { DatabaseProgress } from '../lib/supabase';
+import { calculateNewElo, CATEGORY_BASE_ELO } from '../data/eloConstants';
+import { neetcode150 } from '../data/neetcode150';
 
 export type ProblemProgress = {
   problemId: string;
@@ -12,17 +14,32 @@ export type ProblemProgress = {
   intervalDays: number;          // I (default 0)
   repetitionCount: number;       // n (default 0)
   nextReviewDate: string;        // ISO Date String
+  lastSolvedDate?: string;       // ISO Date String for checking daily completion
   lastQualityScore?: number;     // q (1-5)
+  lastSubmissionsCount?: number; // correctness proxy
   isActive: boolean;             // false until solved once
 };
 
 type ProgressState = {
   progress: Record<string, ProblemProgress>;
   isInitialized: boolean;
+  
+  // New user state
+  eloRatings: Record<string, number>;
+  dailyGoal: number; // 1, 3, or 5
+  currentStreak: number;
+  longestStreak: number;
+  lastActiveDate: string | null;
+  streakFreezeCount: number;
+  hasCompletedOnboarding: boolean;
+
   fetchProgress: () => Promise<void>;
-  recordSolve: (problemId: string, timeMs: number, manualQuality?: number) => Promise<void>;
+  recordSolve: (problemId: string, timeMs: number, manualQuality?: number, submissionsCount?: number) => Promise<void>;
   markInactive: (problemId: string) => Promise<void>; // For debugging/resetting
   clearProgress: () => void;
+  setOnboardingData: (skillLevel: number, dailyGoal: number) => void;
+  claimStreakFreeze: () => void;
+  useStreakFreeze: () => boolean;
 };
 
 const calculateQuality = (baselineMs: number, currentMs: number): number => {
@@ -64,6 +81,13 @@ export const useProgressStore = create<ProgressState>()(
     (set) => ({
       progress: {},
       isInitialized: false,
+      eloRatings: {},
+      dailyGoal: 3,
+      currentStreak: 0,
+      longestStreak: 0,
+      lastActiveDate: null,
+      streakFreezeCount: 0,
+      hasCompletedOnboarding: false,
 
       fetchProgress: async () => {
         // If Supabase is configured, fetch from it
@@ -85,8 +109,9 @@ export const useProgressStore = create<ProgressState>()(
         }
       },
 
-      recordSolve: async (problemId, timeMs, manualQuality) => {
+      recordSolve: async (problemId, timeMs, manualQuality, submissionsCount = 1) => {
         let updatedProblem: ProblemProgress | null = null;
+        let newEloRatings: Record<string, number> | null = null;
         
         set((state) => {
           const current = state.progress[problemId] || {
@@ -112,6 +137,9 @@ export const useProgressStore = create<ProgressState>()(
               intervalDays: 1, // Review again tomorrow initially
               repetitionCount: 1,
               nextReviewDate: addDays(new Date(), 1).toISOString(),
+              lastSolvedDate: new Date().toISOString(),
+              lastQualityScore: manualQuality ?? 4,
+              lastSubmissionsCount: submissionsCount,
               isActive: true,
             };
           } else {
@@ -149,8 +177,46 @@ export const useProgressStore = create<ProgressState>()(
               intervalDays: nextInterval,
               repetitionCount: nextN,
               nextReviewDate: addDays(new Date(), nextInterval).toISOString(),
+              lastSolvedDate: new Date().toISOString(),
               lastQualityScore: q,
+              lastSubmissionsCount: submissionsCount,
             };
+          }
+
+          // Streak Logic
+          const todayStr = startOfDay(new Date()).toISOString();
+          let newCurrentStreak = state.currentStreak;
+          let newLongestStreak = state.longestStreak;
+          let newLastActiveDate = state.lastActiveDate;
+
+          if (state.lastActiveDate !== todayStr) {
+            if (!state.lastActiveDate) {
+              newCurrentStreak = 1;
+            } else {
+              const diff = differenceInCalendarDays(new Date(todayStr), new Date(state.lastActiveDate));
+              if (diff === 1) {
+                newCurrentStreak += 1;
+              } else if (diff > 1) {
+                // Streak broken, freeze logic would be checked elsewhere ideally, but let's assume it broke
+                // We'll handle freeze actively in useStreakFreeze
+                newCurrentStreak = 1; 
+              }
+            }
+            newLongestStreak = Math.max(newLongestStreak, newCurrentStreak);
+            newLastActiveDate = todayStr;
+          }
+
+          // ELO Logic
+          const problemDef = neetcode150.find((p) => p.id === problemId);
+          newEloRatings = { ...state.eloRatings };
+          
+          if (problemDef) {
+            const category = problemDef.category;
+            const currentElo = state.eloRatings[category] || 1200; // fallback
+            const problemElo = CATEGORY_BASE_ELO[category] || 1200;
+            const q = manualQuality !== undefined ? manualQuality : calculateQuality(current.baselineTimeMs || timeMs, timeMs);
+            const nextElo = calculateNewElo(currentElo, problemElo, q, submissionsCount);
+            newEloRatings[category] = nextElo;
           }
 
           return {
@@ -158,6 +224,10 @@ export const useProgressStore = create<ProgressState>()(
               ...state.progress,
               [problemId]: updatedProblem,
             },
+            eloRatings: newEloRatings || state.eloRatings,
+            currentStreak: newCurrentStreak,
+            longestStreak: newLongestStreak,
+            lastActiveDate: newLastActiveDate,
           };
         });
 
@@ -189,7 +259,40 @@ export const useProgressStore = create<ProgressState>()(
         }
       },
 
-      clearProgress: () => set({ progress: {}, isInitialized: false }),
+      clearProgress: () => set({ progress: {}, isInitialized: false, hasCompletedOnboarding: false }),
+
+      setOnboardingData: (skillLevel: number, dailyGoal: number) => {
+        set(() => {
+          const initialElos: Record<string, number> = {};
+          // Initialize all categories from neetcode150 to the skillLevel
+          neetcode150.forEach(p => {
+            if (!initialElos[p.category]) {
+              initialElos[p.category] = skillLevel;
+            }
+          });
+          return {
+            hasCompletedOnboarding: true,
+            dailyGoal,
+            eloRatings: initialElos
+          };
+        });
+      },
+
+      claimStreakFreeze: () => {
+        set((state) => ({ streakFreezeCount: state.streakFreezeCount + 1 }));
+      },
+
+      useStreakFreeze: () => {
+        let used = false;
+        set((state) => {
+          if (state.streakFreezeCount > 0) {
+            used = true;
+            return { streakFreezeCount: state.streakFreezeCount - 1 };
+          }
+          return state;
+        });
+        return used;
+      },
     }),
     {
       name: 'kata-progress', // Kept LocalStorage as fallback
@@ -203,11 +306,31 @@ export const useActiveProblems = () => {
   return Object.values(progress).filter((p) => p.isActive);
 };
 
+/** Local calendar day for an ISO timestamp (SM-2 due dates are compared by calendar day). */
+const reviewCalendarDay = (iso: string): Date => {
+  const parsed = parseISO(iso);
+  const base = isValid(parsed) ? parsed : new Date(iso);
+  return startOfDay(base);
+};
+
+/** Active problems whose next review is today or earlier (local timezone). */
 export const useDueProblems = () => {
   const activeProblems = useActiveProblems();
-  const today = startOfDay(new Date());
-  
+  const todayStart = startOfDay(new Date());
+
   return activeProblems.filter((p) => {
-    return isBefore(new Date(p.nextReviewDate), addDays(today, 1));
+    const reviewDay = reviewCalendarDay(p.nextReviewDate);
+    return !isAfter(reviewDay, todayStart);
+  });
+};
+
+/** Active problems solved at least once today (local calendar). */
+export const useCompletedTodayProblems = () => {
+  const activeProblems = useActiveProblems();
+  return activeProblems.filter((p) => {
+    if (!p.lastSolvedDate) return false;
+    const solved = parseISO(p.lastSolvedDate);
+    if (!isValid(solved)) return isToday(new Date(p.lastSolvedDate));
+    return isToday(solved);
   });
 };

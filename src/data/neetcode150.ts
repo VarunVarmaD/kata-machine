@@ -3,6 +3,8 @@ export type Problem = {
   category: string;
   name: string;
   url: string;
+  description?: string;
+  starterCode?: Record<string, string>;
 };
 
 export const neetcode150: Problem[] = [
@@ -10,13 +12,23 @@ export const neetcode150: Problem[] = [
     "id": "contains-duplicate",
     "category": "Arrays & Hashing",
     "name": "Contains Duplicate",
-    "url": "https://leetcode.com/problems/contains-duplicate/"
+    "url": "https://leetcode.com/problems/contains-duplicate/",
+    "description": "Given an integer array `nums`, return `true` if any value appears **at least twice** in the array, and return `false` if every element is distinct.\n\n**Example 1:**\n```\nInput: nums = [1,2,3,1]\nOutput: true\n```\n\n**Example 2:**\n```\nInput: nums = [1,2,3,4]\nOutput: false\n```",
+    "starterCode": {
+      "python": "class Solution:\n    def containsDuplicate(self, nums: List[int]) -> bool:\n        ",
+      "cpp": "class Solution {\npublic:\n    bool containsDuplicate(vector<int>& nums) {\n        \n    }\n};"
+    }
   },
   {
     "id": "valid-anagram",
     "category": "Arrays & Hashing",
     "name": "Valid Anagram",
-    "url": "https://leetcode.com/problems/valid-anagram/"
+    "url": "https://leetcode.com/problems/valid-anagram/",
+    "description": "Given two strings `s` and `t`, return `true` if `t` is an anagram of `s`, and `false` otherwise.\n\nAn **Anagram** is a word or phrase formed by rearranging the letters of a different word or phrase, typically using all the original letters exactly once.\n\n**Example 1:**\n```\nInput: s = \"anagram\", t = \"nagaram\"\nOutput: true\n```",
+    "starterCode": {
+      "python": "class Solution:\n    def isAnagram(self, s: str, t: str) -> bool:\n        ",
+      "cpp": "class Solution {\npublic:\n    bool isAnagram(string s, string t) {\n        \n    }\n};"
+    }
   },
   {
     "id": "two-sum",

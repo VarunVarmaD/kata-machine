@@ -1,9 +1,12 @@
 import React from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
+import { useProgressStore } from '../store/useProgressStore';
 import { useAuthStore } from '../store/useAuthStore';
+import { Onboarding } from './Onboarding';
 
 export const ProtectedRoute: React.FC = () => {
   const { session, isInitialized } = useAuthStore();
+  const { hasCompletedOnboarding } = useProgressStore();
 
   if (!isInitialized) {
     return (
@@ -15,6 +18,10 @@ export const ProtectedRoute: React.FC = () => {
 
   if (!session) {
     return <Navigate to="/auth" replace />;
+  }
+
+  if (!hasCompletedOnboarding) {
+    return <Onboarding />;
   }
 
   return <Outlet />;

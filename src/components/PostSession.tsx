@@ -35,11 +35,12 @@ export const PostSession: React.FC<PostSessionProps> = ({ problemId, elapsedMs, 
   };
 
   const [qScore, setQScore] = useState<number>(getInitialQScore);
+  const [submissionsCount, setSubmissionsCount] = useState<number>(1);
 
   if (!problem) return null;
 
   const handleSave = () => {
-    recordSolve(problemId, elapsedMs, qScore);
+    recordSolve(problemId, elapsedMs, qScore, submissionsCount);
     navigate('/');
   };
 
@@ -55,55 +56,81 @@ export const PostSession: React.FC<PostSessionProps> = ({ problemId, elapsedMs, 
   };
 
   return (
-    <div className="container py-12 flex flex-col items-center justify-center min-h-[80vh]">
-      <div className="card w-full max-w-2xl p-12 text-center">
-        <h2 className="text-3xl font-bold mb-8">Run Complete!</h2>
+    <div className="container py-12 flex flex-col items-center justify-center min-h-[80vh] animate-fade-in">
+      <div className="card w-full max-w-2xl p-12 text-center shadow-[0_0_50px_rgba(16,185,129,0.1)] border-emerald-500/20 bg-slate-900/80">
+        <h2 className="text-4xl font-bold mb-8 text-emerald-400 brand-font drop-shadow-sm">Run Complete!</h2>
         
         <div className="grid grid-cols-2 gap-8 mb-12">
-          <div className="bg-slate-900 rounded-lg p-6 border border-slate-700">
-            <div className="text-sm text-secondary uppercase tracking-wider mb-2">Final Time</div>
-            <div className="text-4xl font-mono font-bold text-accent">{formatTime(elapsedMs)}</div>
+          <div className="bg-slate-800/40 rounded-xl p-6 border border-white/5 shadow-inner">
+            <div className="text-sm text-slate-400 uppercase tracking-widest mb-2 font-semibold">Final Time</div>
+            <div className="text-4xl font-mono font-bold text-emerald-400 glow-emerald-text">{formatTime(elapsedMs)}</div>
           </div>
-          <div className="bg-slate-900 rounded-lg p-6 border border-slate-700">
-            <div className="text-sm text-secondary uppercase tracking-wider mb-2">Target (PB)</div>
+          <div className="bg-slate-800/40 rounded-xl p-6 border border-white/5 shadow-inner">
+            <div className="text-sm text-slate-400 uppercase tracking-widest mb-2 font-semibold">Target (PB)</div>
             <div className="text-4xl font-mono font-bold text-white">{targetMs ? formatTime(targetMs) : 'N/A'}</div>
           </div>
         </div>
 
-        <div className="mb-12 border-t border-slate-700 pt-8">
-          <h3 className="text-xl font-bold mb-2">Rate Your Quality</h3>
-          <p className="text-secondary mb-6">The algorithm suggests a score of {qScore} based on your speed, but you can override it if you feel you struggled.</p>
+        <div className="mb-12 border-t border-white/10 pt-8">
+          <h3 className="text-2xl font-bold mb-2 brand-font text-white">Correctness Check</h3>
+          <p className="text-slate-400 mb-6">How many runs or submissions did it take on LeetCode?</p>
+          <div className="flex justify-center gap-4 mb-8">
+            {[1, 2, 3, 4, 5].map((num) => (
+              <button
+                key={num}
+                onClick={() => setSubmissionsCount(num)}
+                className={`w-14 h-14 rounded-full font-bold text-xl transition-all hover-lift ${
+                  submissionsCount === num
+                    ? 'bg-blue-500 text-white shadow-[0_0_20px_rgba(59,130,246,0.6)] scale-110'
+                    : 'bg-slate-800 text-slate-400 border border-white/5 hover:border-white/20'
+                }`}
+              >
+                {num}{num === 5 ? '+' : ''}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="mb-12 border-t border-white/10 pt-8">
+          <h3 className="text-2xl font-bold mb-2 brand-font text-white">Rate Your Quality</h3>
+          <p className="text-slate-400 mb-6">The algorithm suggests a score of <span className="text-emerald-400 font-bold">{qScore}</span> based on your speed, but you can override it.</p>
           
-          <div className="flex flex-col items-center gap-4">
-            <div className="flex gap-2 justify-center">
-              {[1, 2, 3, 4, 5].map((score) => (
-                <button
-                  key={score}
-                  onClick={() => setQScore(score)}
-                  className={`p-4 rounded-xl flex flex-col items-center justify-center transition-all ${
-                    qScore === score 
-                      ? 'bg-accent-bg border-2 border-accent-primary text-accent' 
-                      : 'bg-slate-900 border-2 border-slate-700 text-secondary hover:border-slate-500 hover:text-white'
-                  }`}
-                  style={{ width: '80px', height: '80px' }}
-                >
-                  <Star size={24} className={qScore >= score ? 'fill-current' : ''} />
-                  <span className="font-bold mt-2">{score}</span>
-                </button>
-              ))}
+          <div className="flex flex-col items-center gap-6">
+            <div className="flex gap-3 justify-center w-full">
+              {[1, 2, 3, 4, 5].map((score) => {
+                const isSelected = qScore === score;
+                // Color scaling: 1=Red, 2=Orange, 3=Yellow, 4=Emerald, 5=Blue
+                let colorClass = '';
+                if (score === 1) colorClass = isSelected ? 'border-red-500 text-red-400 bg-red-900/20 shadow-[0_0_20px_rgba(239,68,68,0.4)] scale-105' : 'hover:border-red-500/50 hover:text-red-400';
+                else if (score === 2) colorClass = isSelected ? 'border-orange-500 text-orange-400 bg-orange-900/20 shadow-[0_0_20px_rgba(249,115,22,0.4)] scale-105' : 'hover:border-orange-500/50 hover:text-orange-400';
+                else if (score === 3) colorClass = isSelected ? 'border-yellow-500 text-yellow-400 bg-yellow-900/20 shadow-[0_0_20px_rgba(234,179,8,0.4)] scale-105' : 'hover:border-yellow-500/50 hover:text-yellow-400';
+                else if (score === 4) colorClass = isSelected ? 'border-emerald-500 text-emerald-400 bg-emerald-900/20 shadow-[0_0_20px_rgba(16,185,129,0.4)] scale-105' : 'hover:border-emerald-500/50 hover:text-emerald-400';
+                else if (score === 5) colorClass = isSelected ? 'border-blue-500 text-blue-400 bg-blue-900/20 shadow-[0_0_20px_rgba(59,130,246,0.4)] scale-105' : 'hover:border-blue-500/50 hover:text-blue-400';
+
+                return (
+                  <button
+                    key={score}
+                    onClick={() => setQScore(score)}
+                    className={`flex-1 max-w-[90px] py-6 rounded-2xl flex flex-col items-center justify-center transition-all duration-300 border-2 ${isSelected ? colorClass : `border-white/5 bg-slate-800/40 text-slate-500 ${colorClass}`}`}
+                  >
+                    <Star size={24} className={isSelected ? 'fill-current' : ''} />
+                    <span className="font-bold mt-2 text-lg">{score}</span>
+                  </button>
+                );
+              })}
             </div>
-            <div className="text-lg font-semibold text-accent h-6">
+            <div className="text-xl font-semibold text-white h-8 flex items-center justify-center">
               {getQScoreLabel(qScore)}
             </div>
           </div>
         </div>
 
-        <div className="flex justify-between items-center mt-8">
-          <button className="text-secondary hover:text-white flex items-center gap-2" onClick={onCancel}>
+        <div className="flex justify-between items-center mt-12">
+          <button className="text-slate-400 hover:text-white flex items-center gap-2 font-semibold transition-colors" onClick={onCancel}>
             <ArrowLeft size={20} /> Resume Timer
           </button>
-          <button className="btn-primary py-3 px-8 text-lg flex items-center gap-2" onClick={handleSave}>
-            <Save size={20} /> Save Progress
+          <button className="btn-primary py-4 px-10 text-xl flex items-center gap-3 shadow-[0_4px_20px_rgba(16,185,129,0.3)] hover:-translate-y-1" onClick={handleSave}>
+            <Save size={24} /> Save Progress
           </button>
         </div>
       </div>
